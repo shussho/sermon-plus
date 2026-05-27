@@ -1,3 +1,4 @@
+import Clutter from "gi://Clutter";
 import GObject from "gi://GObject";
 import St from "gi://St";
 
@@ -320,9 +321,10 @@ export const RunnableSectionItemView = GObject.registerClass(
         showButton(type) {
             this.buttons[type] = this._buildButton(type);
             this.add_child(this.buttons[type]);
-            return this.buttons[type].connect("clicked", () =>
-                this.presenter.onButtonClicked(type),
-            );
+            return this.buttons[type].connect("button-release-event", () => {
+                this.presenter.onButtonClicked(type);
+                return Clutter.EVENT_STOP;
+            });
         }
 
         _buildButton(type) {
@@ -331,6 +333,8 @@ export const RunnableSectionItemView = GObject.registerClass(
                 widget.set_opacity(widget.hover ? 80 : 255),
             );
             const button = new St.Button({
+                reactive: true,
+                can_focus: true,
                 style_class: "sermon-section-item-button",
             });
             button.set_child(icon);
@@ -338,17 +342,32 @@ export const RunnableSectionItemView = GObject.registerClass(
         }
 
         closeMenu() {
-            const menu = this._getTopMenu ? this._getTopMenu() : null;
-            if (menu) {
-                menu.close();
+            try {
+                this.activate(Clutter.get_current_event());
+                return;
+            } catch (_) {
+                // Fall through to the direct menu close fallback.
+            }
+
+            try {
+                const menu = this._getTopMenu ? this._getTopMenu() : null;
+                if (menu && menu.close) {
+                    menu.close();
+                }
+            } catch (_) {
+                // Closing the popup must not block the requested action.
             }
         }
 
         hideButtons() {
-            Object.keys(this.buttons).forEach((type) => {
-                const button = this.buttons[type];
-                this.remove_child(button);
-            });
+            try {
+                Object.keys(this.buttons).forEach((type) => {
+                    const button = this.buttons[type];
+                    this.remove_child(button);
+                });
+            } catch (_) {
+                // The menu may already be closing and destroying its children.
+            }
         }
     },
 );

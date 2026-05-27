@@ -288,9 +288,16 @@ export class RunnableSectionItemPresenter extends SectionItemPresenter {
 
     onButtonClicked(type) {
         Log.d(this.LOGTAG, `On "${type}" button clicked: "${this.labelText}"`);
+        let actionResult;
+        try {
+            actionResult = this.actions[type](this.id);
+        } catch (error) {
+            actionResult = Promise.reject(error);
+        }
+
         this.view.closeMenu();
         this.view.hideButtons();
-        Promise.resolve(this.actions[type](this.id))
+        Promise.resolve(actionResult)
             .then(() => {
                 Main.notify("SerMon", this._buildSuccessMessage(type));
             })
