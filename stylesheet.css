@@ -46,6 +46,36 @@
     width: 12em;
 }
 
+.sermon-section-item-details {
+    width: 16em;
+    color: #9a9996;
+    font-size: 0.85em;
+    padding-top: 4px;
+}
+
+.sermon-section-item-status-running,
+.sermon-section-item-status-pending,
+.sermon-section-item-status-stopped {
+    width: 8px;
+    height: 8px;
+    border-radius: 4px;
+    margin-left: 2px;
+    margin-right: 8px;
+    margin-top: 5px;
+}
+
+.sermon-section-item-status-running {
+    background-color: #2ec27e;
+}
+
+.sermon-section-item-status-pending {
+    background-color: #f5c211;
+}
+
+.sermon-section-item-status-stopped {
+    background-color: #e01b24;
+}
+
 .sermon-section-item-button {
     padding-right: 2px;
     padding-left: 2px;

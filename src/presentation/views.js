@@ -89,7 +89,11 @@ export const MenuView = GObject.registerClass(
                 section,
                 Factory.IconType.SECTION_TITLE,
             );
-            return new SectionView({ section: section, icon: icon });
+            return new SectionView({
+                section: section,
+                icon: icon,
+                closeMenu: () => this.menu.close(),
+            });
         }
 
         removeEvent(eventId) {
@@ -111,6 +115,7 @@ export const SectionView = GObject.registerClass(
         /**
          * @param {string} params.section
          * @param {St.Icon} params.icon
+         * @param {Function} params.closeMenu
          */
         _init(params) {
             super._init({
@@ -120,6 +125,7 @@ export const SectionView = GObject.registerClass(
                 y_expand: true,
             });
             this.asString = params.section;
+            this._closeMenu = params.closeMenu;
             this.presenter = new SectionPresenter(this, {
                 factory: Factory,
                 pager: Pager,
@@ -179,6 +185,7 @@ export const SectionView = GObject.registerClass(
             isRunning,
             canBeEnabled,
             isUser = false,
+            isPendingStop = false,
         ) {
             return new RunnableSectionItemView({
                 factory: Factory,
@@ -189,6 +196,8 @@ export const SectionView = GObject.registerClass(
                 isRunning: isRunning,
                 canBeEnabled: canBeEnabled,
                 isUser: isUser,
+                isPendingStop: isPendingStop,
+                closeMenu: this._closeMenu,
             });
         }
 
@@ -234,8 +243,17 @@ export const SectionItemView = GObject.registerClass(
                 style_class: "sermon-section-item-text",
                 text: text,
             });
-            const labelBin = new St.Bin({ child: this._label });
-            this.add_child(labelBin);
+            this._details = new St.Label({
+                style_class: "sermon-section-item-details",
+                text: "",
+                visible: false,
+            });
+            this._details.clutter_text.set_line_wrap(true);
+
+            const labelContainer = new St.BoxLayout({ vertical: true });
+            labelContainer.add_child(this._label);
+            labelContainer.add_child(this._details);
+            this.add_child(new St.Bin({ child: labelContainer }));
         }
 
         addMouseOverEvent() {
@@ -250,6 +268,23 @@ export const SectionItemView = GObject.registerClass(
 
         showFullLabel() {
             this._label.clutter_text.set_line_wrap(this.active);
+        }
+
+        isDetailsVisible() {
+            return this._details.visible;
+        }
+
+        showDetailsLoading() {
+            this.showDetails(["Cargando detalles..."]);
+        }
+
+        showDetails(lines) {
+            this._details.text = lines.join("\n");
+            this._details.visible = true;
+        }
+
+        hideDetails() {
+            this._details.visible = false;
         }
 
         destroy() {
@@ -302,10 +337,14 @@ export const RunnableSectionItemView = GObject.registerClass(
          * @param {boolean} params.isRunning
          * @param {boolean} params.canBeEnabled
          * @param {boolean} params.isUser
+         * @param {boolean} params.isPendingStop
+         * @param {Function} params.closeMenu
          */
         _init(params) {
             super._init(params);
             this.buttons = {};
+            this._section = params.section;
+            this._closeMenu = params.closeMenu;
             this.presenter.setupRunnableEvents(
                 params.isEnabled,
                 params.isRunning,
@@ -315,7 +354,28 @@ export const RunnableSectionItemView = GObject.registerClass(
         }
 
         setup(params) {
+            this._isRunning = params.isRunning;
+            this._isPendingStop = params.isPendingStop;
             this.presenter = new RunnableSectionItemPresenter(this, params);
+        }
+
+        showLabel(text) {
+            this.add_child(
+                new St.Widget({
+                    style_class: this._buildStatusStyleClass(),
+                    y_align: Clutter.ActorAlign.START,
+                }),
+            );
+            super.showLabel(text);
+        }
+
+        _buildStatusStyleClass() {
+            if (this._isPendingStop) {
+                return "sermon-section-item-status-pending";
+            }
+            return this._isRunning
+                ? "sermon-section-item-status-running"
+                : "sermon-section-item-status-stopped";
         }
 
         showButton(type) {
@@ -328,7 +388,7 @@ export const RunnableSectionItemView = GObject.registerClass(
         }
 
         _buildButton(type) {
-            const icon = Factory.buildItemActionIcon(type);
+            const icon = Factory.buildItemActionIcon(type, this._section);
             icon.connect("notify::hover", (widget) =>
                 widget.set_opacity(widget.hover ? 80 : 255),
             );
@@ -336,12 +396,18 @@ export const RunnableSectionItemView = GObject.registerClass(
                 reactive: true,
                 can_focus: true,
                 style_class: "sermon-section-item-button",
+                y_align: Clutter.ActorAlign.START,
             });
             button.set_child(icon);
             return button;
         }
 
         closeMenu() {
+            if (this._closeMenu) {
+                this._closeMenu();
+                return;
+            }
+
             try {
                 this.activate(Clutter.get_current_event());
                 return;

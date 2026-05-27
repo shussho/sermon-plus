@@ -32,6 +32,7 @@ export const ActionType = {
     REMOVE: "remove",
     TERMINAL: "terminal",
     LOGS: "logs",
+    DETAILS: "details",
 };
 
 /**
@@ -221,9 +222,15 @@ export const buildItemActionTypes = (
     canBeEnabled = false,
 ) => {
     if (section === SectionType.SYSTEMD) {
+        const bootAction = isEnabled ? ActionType.REMOVE : ActionType.ADD;
         return isRunning
-            ? [ActionType.STOP, ActionType.RESTART]
-            : [ActionType.START];
+            ? [
+                  bootAction,
+                  ActionType.STOP,
+                  ActionType.RESTART,
+                  ActionType.DETAILS,
+              ]
+            : [bootAction, ActionType.START];
     }
 
     if (section === SectionType.DOCKER && isRunning) {
@@ -232,7 +239,10 @@ export const buildItemActionTypes = (
             ActionType.RESTART,
             ActionType.TERMINAL,
             ActionType.LOGS,
+            ActionType.DETAILS,
         ];
+    } else if (section === SectionType.PODMAN && isRunning) {
+        return [ActionType.STOP, ActionType.RESTART, ActionType.DETAILS];
     } else if (isEnabled && isRunning) {
         return [ActionType.STOP, ActionType.RESTART];
     } else if (isEnabled && canBeEnabled) {
@@ -247,9 +257,10 @@ export const buildItemActionTypes = (
 
 /**
  * @param {string} action - one of the available ActionType
+ * @param {string} section - one of the available SectionType
  * @return {Function} the item action icon
  */
-export const buildItemActionIcon = (action) => {
+export const buildItemActionIcon = (action, section = "") => {
     let name = "";
     switch (action) {
         case ActionType.ADD:
@@ -265,13 +276,20 @@ export const buildItemActionIcon = (action) => {
             name = "view-refresh-symbolic";
             break;
         case ActionType.REMOVE:
-            name = "edit-delete-symbolic";
+            name =
+                section === SectionType.DOCKER ||
+                section === SectionType.PODMAN
+                    ? "edit-delete-symbolic"
+                    : "list-remove-symbolic";
             break;
         case ActionType.TERMINAL:
             name = "utilities-terminal-symbolic";
             break;
         case ActionType.LOGS:
             name = "text-x-generic-symbolic";
+            break;
+        case ActionType.DETAILS:
+            name = "dialog-information-symbolic";
             break;
         default:
             Log.e(LOGTAG, `Unknown action: ${action}`);
@@ -317,6 +335,9 @@ const _buildSystemdItemAction = (action, isUser = false) => {
         case ActionType.REMOVE:
             return (actor, _) =>
                 SystemdRepository.disableService(actor, isUser);
+        case ActionType.DETAILS:
+            return (actor, _) =>
+                SystemdRepository.getServiceDetails(actor, isUser);
         default:
             Log.e(LOGTAG, `Unknown action: ${action}`);
             return null;
@@ -339,6 +360,8 @@ const _buildDockerItemAction = (action) => {
             return (actor, _) => DockerRepository.openContainerShell(actor);
         case ActionType.LOGS:
             return (actor, _) => DockerRepository.openContainerLogs(actor);
+        case ActionType.DETAILS:
+            return (actor, _) => DockerRepository.getContainerDetails(actor);
         default:
             Log.e(LOGTAG, `Unknown action: ${action}`);
             return null;
@@ -357,6 +380,8 @@ const _buildPodmanItemAction = (action) => {
             return (actor, _) => PodmanRepository.restartContainer(actor);
         case ActionType.REMOVE:
             return (actor, _) => PodmanRepository.removeContainer(actor);
+        case ActionType.DETAILS:
+            return (actor, _) => PodmanRepository.getContainerDetails(actor);
         default:
             Log.e(LOGTAG, `Unknown action: ${action}`);
             return null;

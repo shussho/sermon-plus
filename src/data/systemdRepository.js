@@ -1,3 +1,5 @@
+import GLib from "gi://GLib";
+
 import * as CommandLine from "./commandLine.js";
 import * as Log from "../util/log.js";
 import Settings from "./settings.js";
@@ -14,6 +16,7 @@ const COMMAND_TEMPLATE_START = `pkexec systemctl start ${COMMAND_TEMPLATE_ID_PAR
 const COMMAND_TEMPLATE_RESTART = `pkexec systemctl restart ${COMMAND_TEMPLATE_ID_PARAM}`;
 const COMMAND_TEMPLATE_STOP = `pkexec systemctl stop ${COMMAND_TEMPLATE_ID_PARAM}`;
 const COMMAND_TEMPLATE_DISABLE = `pkexec systemctl disable ${COMMAND_TEMPLATE_ID_PARAM}`;
+const COMMAND_TEMPLATE_DETAILS = `systemctl show ${COMMAND_TEMPLATE_ID_PARAM} --property=ActiveEnterTimestamp --property=ActiveEnterTimestampMonotonic`;
 const FLAG_SYSTEM = "--system";
 const FLAG_USER = "--user";
 const ROWS_SEPARATOR = "\n";
@@ -49,16 +52,18 @@ export const getServices = async (isUser = false) => {
     const flag = getCommandFlag(isUser);
     const stdout = await CommandLine.execute(`${COMMAND_LIST_LOADED} ${flag}`);
 
-    let services = parseServices(stdout, isUser, false);
-    if (!Settings.shouldShowOnlySystemdLoadedServices()) {
-        try {
-            services = await getAllServices(services, isUser);
-        } catch (error) {
-            Log.w(
-                LOGTAG,
-                `Cannot retrieve all systemd services: ${error.message}`,
-            );
-        }
+    const loadedServices = parseServices(stdout, isUser, false);
+    let services = loadedServices;
+    try {
+        const unitFileServices = await getUnitFileServices(isUser);
+        services = Settings.shouldShowOnlySystemdLoadedServices()
+            ? mergeLoadedAndUnitFileServices(loadedServices, unitFileServices)
+            : mergeAllAndLoadedServices(unitFileServices, loadedServices);
+    } catch (error) {
+        Log.w(
+            LOGTAG,
+            `Cannot retrieve systemd unit files: ${error.message}`,
+        );
     }
 
     if (services.length === 0) {
@@ -69,12 +74,10 @@ export const getServices = async (isUser = false) => {
     return services;
 };
 
-const getAllServices = async (loadedServices, isUser = false) => {
+const getUnitFileServices = async (isUser = false) => {
     const flag = getCommandFlag(isUser);
     const stdout = await CommandLine.execute(`${COMMAND_LIST_ALL} ${flag}`);
-    const allServices = parseServices(stdout, isUser, true);
-    const services = mergeAllAndLoadedServices(allServices, loadedServices);
-    return filterServices(services);
+    return parseServices(stdout, isUser, true);
 };
 
 /**
@@ -152,6 +155,34 @@ export const stopService = (id, isUser = false) =>
 export const disableService = (id, isUser = false) =>
     _runCommandFromTemplate(COMMAND_TEMPLATE_DISABLE, id, isUser);
 
+/**
+ * Retrieve Systemd service start details.
+ *
+ * @param {string} id - the Systemd service ID
+ * @param {boolean} isUser - whether it is a user service or not
+ * @return {Promise} resolves to formatted detail lines
+ */
+export const getServiceDetails = async (id, isUser = false) => {
+    let command = COMMAND_TEMPLATE_DETAILS.replace(
+        COMMAND_TEMPLATE_ID_PARAM,
+        id,
+    );
+    if (isUser) {
+        command += ` ${FLAG_USER}`;
+    }
+
+    try {
+        const stdout = await CommandLine.execute(command);
+        return _parseServiceDetails(stdout);
+    } catch (error) {
+        Log.e(
+            LOGTAG,
+            `Cannot retrieve systemd service details "${id}": ${error.message}`,
+        );
+        throw error;
+    }
+};
+
 const _runCommandFromTemplate = async (commandTemplate, id, isUser = false) => {
     let command = commandTemplate.replace(COMMAND_TEMPLATE_ID_PARAM, id);
     if (isUser) {
@@ -188,7 +219,6 @@ const mergeAllAndLoadedServices = (allServices, loadedServices) => {
         if (loadedService) {
             services.push(
                 Object.assign(service, {
-                    isEnabled: loadedService.isEnabled,
                     isActive: loadedService.isActive,
                     isRunning: loadedService.isRunning,
                 }),
@@ -198,6 +228,25 @@ const mergeAllAndLoadedServices = (allServices, loadedServices) => {
         }
     });
     return services;
+};
+
+const mergeLoadedAndUnitFileServices = (loadedServices, unitFileServices) => {
+    const idToUnitFileServiceMap = unitFileServices.reduce((map, service) => {
+        map[service.id] = service;
+        return map;
+    }, {});
+    return filterServices(
+        loadedServices.map((service) => {
+            const unitFileService = idToUnitFileServiceMap[service.id];
+            if (!unitFileService) {
+                return service;
+            }
+            return Object.assign(service, {
+                isEnabled: unitFileService.isEnabled,
+                canBeEnabled: unitFileService.canBeEnabled,
+            });
+        }),
+    );
 };
 
 const parseServices = (stdout, isUser = false, all = false) => {
@@ -266,6 +315,67 @@ const _sortByRunningStatus = (item1, item2) =>
 
 const _sortByActiveStatus = (item1, item2) =>
     item1.isActive === item2.isActive ? 0 : item1.isActive ? -1 : 1;
+
+const _parseServiceDetails = (stdout) => {
+    const properties = stdout
+        .split(ROWS_SEPARATOR)
+        .filter((line) => line.length > 0)
+        .reduce((map, line) => {
+            const separator = line.indexOf("=");
+            if (separator > -1) {
+                map[line.substring(0, separator)] = line.substring(
+                    separator + 1,
+                );
+            }
+            return map;
+        }, {});
+    const startedAt = _formatTimestamp(properties.ActiveEnterTimestamp || "");
+    const startedAtMonotonic = Number(
+        properties.ActiveEnterTimestampMonotonic || 0,
+    );
+
+    if (!startedAt || startedAtMonotonic <= 0) {
+        return ["Inicio: no disponible", "Tiempo: no disponible"];
+    }
+
+    return [
+        `Inicio: ${startedAt}`,
+        `Tiempo: ${_formatElapsedTime(startedAtMonotonic)}`,
+    ];
+};
+
+const _formatElapsedTime = (startedAtMonotonic) => {
+    let totalSeconds = Math.max(
+        0,
+        Math.floor((GLib.get_monotonic_time() - startedAtMonotonic) / 1000000),
+    );
+    const days = Math.floor(totalSeconds / 86400);
+    totalSeconds %= 86400;
+    const hours = Math.floor(totalSeconds / 3600);
+    totalSeconds %= 3600;
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    const parts = [];
+
+    if (days > 0) {
+        parts.push(`${days}d`);
+    }
+    if (hours > 0 || parts.length > 0) {
+        parts.push(`${hours}h`);
+    }
+    if (minutes > 0 || parts.length > 0) {
+        parts.push(`${minutes}m`);
+    }
+    parts.push(`${seconds}s`);
+    return parts.join(" ");
+};
+
+const _formatTimestamp = (timestamp) => {
+    const match = timestamp.match(
+        /(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}:\d{2})/,
+    );
+    return match ? `${match[1]} ${match[2]}` : timestamp.trim();
+};
 
 const _sortByIdsPriority = (priorityList, item1, item2) => {
     if (priorityList.length === 0) {

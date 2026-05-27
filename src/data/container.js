@@ -11,6 +11,7 @@ const COMMAND_TEMPLATE_START = `${PARAM_ENGINE} start ${PARAM_ID}`;
 const COMMAND_TEMPLATE_RESTART = `${PARAM_ENGINE} restart ${PARAM_ID}`;
 const COMMAND_TEMPLATE_STOP = `${PARAM_ENGINE} stop ${PARAM_ID}`;
 const COMMAND_TEMPLATE_REMOVE = `${PARAM_ENGINE} rm ${PARAM_ID}`;
+const COMMAND_TEMPLATE_INSPECT = `${PARAM_ENGINE} inspect ${PARAM_ID}`;
 const COMMAND_TEMPLATE_EXEC_BASH = `${PARAM_ENGINE} exec -it ${PARAM_ID} bash`;
 const COMMAND_TEMPLATE_LOGS = `${PARAM_ENGINE} logs -f ${PARAM_ID}`;
 const PROGRAM_GNOME_TERMINAL = "gnome-terminal";
@@ -123,6 +124,22 @@ export const removeContainer = (engine, id) =>
     _runCommandFromTemplate(COMMAND_TEMPLATE_REMOVE, engine, id);
 
 /**
+ * Retrieve container networking details.
+ *
+ * @param {string} engine - either "docker" or "podman"
+ * @param {string} id - the container ID
+ * @return {Promise} resolves to formatted network detail lines
+ */
+export const getContainerDetails = async (engine, id) => {
+    const stdout = await _runOutputCommandFromTemplate(
+        COMMAND_TEMPLATE_INSPECT,
+        engine,
+        id,
+    );
+    return _parseContainerDetails(stdout);
+};
+
+/**
  * Open an interactive bash shell inside a container.
  *
  * @param {string} engine - either "docker" or "podman"
@@ -157,6 +174,22 @@ const _runCommandFromTemplate = async (commandTemplate, engine, id) => {
         Log.e(
             LOGTAG,
             `Cannot execute action on ${engine} container "${id}": ${error.message}`,
+        );
+        throw error;
+    }
+};
+
+const _runOutputCommandFromTemplate = async (commandTemplate, engine, id) => {
+    const command = commandTemplate
+        .replace(PARAM_ENGINE, engine)
+        .replace(PARAM_ID, id);
+
+    try {
+        return await CommandLine.execute(command);
+    } catch (error) {
+        Log.e(
+            LOGTAG,
+            `Cannot retrieve details for ${engine} container "${id}": ${error.message}`,
         );
         throw error;
     }
@@ -215,4 +248,60 @@ const _parseImage = (stdout) => {
         isRunning: false,
         isUser: false,
     };
+};
+
+const _parseContainerDetails = (stdout) => {
+    const inspect = JSON.parse(stdout);
+    const container = inspect.length > 0 ? inspect[0] : {};
+    const networkSettings = container.NetworkSettings || {};
+    const networks = networkSettings.Networks || {};
+    const ports = networkSettings.Ports || {};
+    const details = [];
+    const ipAddresses = [];
+
+    Object.keys(networks).forEach((name) => {
+        const network = networks[name] || {};
+        if (network.IPAddress) {
+            ipAddresses.push(network.IPAddress);
+            const cidr = network.IPPrefixLen
+                ? `${network.IPAddress}/${network.IPPrefixLen}`
+                : network.IPAddress;
+            _addDetail(details, `IP: ${cidr}`);
+        }
+        if (network.Gateway) {
+            _addDetail(details, `gateway: ${network.Gateway}`);
+        }
+    });
+
+    Object.keys(ports).forEach((containerPort) => {
+        const bindings = ports[containerPort];
+        const port = containerPort.split("/")[0];
+        ipAddresses.forEach((ipAddress) => {
+            _addDetail(details, `${port} -> ${ipAddress}:${port}`);
+        });
+        if (!bindings || bindings.length === 0) {
+            _addDetail(details, `${port} -> sin publicar`);
+            return;
+        }
+
+        bindings.forEach((binding) => {
+            const host = _formatHostAddress(binding.HostIp);
+            _addDetail(details, `${port} -> ${host}:${binding.HostPort}`);
+        });
+    });
+
+    return details.length > 0 ? details : ["Sin detalles de red"];
+};
+
+const _addDetail = (details, detail) => {
+    if (!details.includes(detail)) {
+        details.push(detail);
+    }
+};
+
+const _formatHostAddress = (host) => {
+    if (!host || host === "0.0.0.0" || host === "::") {
+        return "localhost";
+    }
+    return host;
 };

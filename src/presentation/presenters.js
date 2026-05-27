@@ -4,6 +4,12 @@ import * as Log from "../util/log.js";
 
 const MORE_ITEMS_ID = "#00#";
 const MORE_ITEMS_LABEL_TEXT = "...";
+const pendingContainerStops = new Set();
+
+const _buildPendingActionKey = (section, id) => `${section}:${id}`;
+
+const _isPendingContainerStop = (section, id) =>
+    pendingContainerStops.has(_buildPendingActionKey(section, id));
 
 export class MenuPresenter {
     /**
@@ -132,6 +138,7 @@ export class SectionPresenter {
 
     _addItem(item) {
         const label = this.factory.buildItemLabel(this.section, item);
+        const isPendingStop = _isPendingContainerStop(this.section, item.id);
         const itemView = this.view.buildRunnableSectionItemView(
             this.section,
             item.id,
@@ -140,6 +147,7 @@ export class SectionPresenter {
             item.isRunning,
             item.canBeEnabled,
             item.isUser,
+            isPendingStop,
         );
         this.showItem(itemView);
     }
@@ -267,6 +275,10 @@ export class RunnableSectionItemPresenter extends SectionItemPresenter {
     setupRunnableEvents(isEnabled, isRunning, canBeEnabled, isUser = false) {
         super.setupEvents();
 
+        if (this._isPendingContainerStop()) {
+            return;
+        }
+
         let actionTypes = this.factory.buildItemActionTypes(
             this.section,
             isEnabled,
@@ -288,6 +300,19 @@ export class RunnableSectionItemPresenter extends SectionItemPresenter {
 
     onButtonClicked(type) {
         Log.d(this.LOGTAG, `On "${type}" button clicked: "${this.labelText}"`);
+        if (type === this.factory.ActionType.DETAILS) {
+            this._toggleDetails();
+            return;
+        }
+
+        const isContainerStop = this._isContainerStopAction(type);
+        if (isContainerStop) {
+            if (this._isPendingContainerStop()) {
+                return;
+            }
+            this._beginContainerStop();
+        }
+
         let actionResult;
         try {
             actionResult = this.actions[type](this.id);
@@ -307,6 +332,11 @@ export class RunnableSectionItemPresenter extends SectionItemPresenter {
                     `Cannot execute "${type}" action on "${this.labelText}": ${error.message}`,
                 );
                 Main.notify("SerMon", this._buildErrorMessage(type, error));
+            })
+            .then(() => {
+                if (isContainerStop) {
+                    this._endContainerStop();
+                }
             });
     }
 
@@ -360,5 +390,51 @@ export class RunnableSectionItemPresenter extends SectionItemPresenter {
             default:
                 return "Servicio";
         }
+    }
+
+    _beginContainerStop() {
+        pendingContainerStops.add(_buildPendingActionKey(this.section, this.id));
+        Main.notify(
+            "SerMon",
+            `Deteniendo el contenedor ${this.labelText}`,
+        );
+    }
+
+    _endContainerStop() {
+        pendingContainerStops.delete(
+            _buildPendingActionKey(this.section, this.id),
+        );
+    }
+
+    _isPendingContainerStop() {
+        return _isPendingContainerStop(this.section, this.id);
+    }
+
+    _isContainerStopAction(type) {
+        return (
+            type === this.factory.ActionType.STOP &&
+            (this.section === this.factory.SectionType.DOCKER ||
+                this.section === this.factory.SectionType.PODMAN)
+        );
+    }
+
+    _toggleDetails() {
+        if (this.view.isDetailsVisible()) {
+            this.view.hideDetails();
+            return;
+        }
+
+        this.view.showDetailsLoading();
+        this.actions[this.factory.ActionType.DETAILS](this.id)
+            .then((details) => {
+                this.view.showDetails(details);
+            })
+            .catch((error) => {
+                Log.e(
+                    this.LOGTAG,
+                    `Cannot retrieve details for "${this.labelText}": ${error.message}`,
+                );
+                this.view.showDetails(["No se pudieron cargar los detalles"]);
+            });
     }
 }

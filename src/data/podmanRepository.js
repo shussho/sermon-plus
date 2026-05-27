@@ -38,3 +38,6 @@ export const restartContainer = (id) => Container.restartContainer(ENGINE, id);
 export const stopContainer = (id) => Container.stopContainer(ENGINE, id);
 
 export const removeContainer = (id) => Container.removeContainer(ENGINE, id);
+
+export const getContainerDetails = (id) =>
+    Container.getContainerDetails(ENGINE, id);
