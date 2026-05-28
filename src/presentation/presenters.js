@@ -324,14 +324,14 @@ export class RunnableSectionItemPresenter extends SectionItemPresenter {
         this.view.hideButtons();
         Promise.resolve(actionResult)
             .then(() => {
-                Main.notify("SerMon", this._buildSuccessMessage(type));
+                Main.notify("SerMon Plus", this._buildSuccessMessage(type));
             })
             .catch((error) => {
                 Log.e(
                     this.LOGTAG,
                     `Cannot execute "${type}" action on "${this.labelText}": ${error.message}`,
                 );
-                Main.notify("SerMon", this._buildErrorMessage(type, error));
+                Main.notify("SerMon Plus", this._buildErrorMessage(type, error));
             })
             .then(() => {
                 if (isContainerStop) {
@@ -395,7 +395,7 @@ export class RunnableSectionItemPresenter extends SectionItemPresenter {
     _beginContainerStop() {
         pendingContainerStops.add(_buildPendingActionKey(this.section, this.id));
         Main.notify(
-            "SerMon",
+            "SerMon Plus",
             `Deteniendo el contenedor ${this.labelText}`,
         );
     }

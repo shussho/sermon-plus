@@ -1,4 +1,4 @@
-const SYSTEM = "SerMon";
+const SYSTEM = "SerMon Plus";
 
 export const d = (tag, message) =>
     console.log(`[${SYSTEM}] DEBUG (${tag}) ${message}`);

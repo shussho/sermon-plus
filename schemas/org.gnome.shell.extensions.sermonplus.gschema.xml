@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist>
-    <schema id="org.gnome.shell.extensions.sermon" path="/org/gnome/shell/extensions/sermon/">
+    <schema id="org.gnome.shell.extensions.sermonplus" path="/org/gnome/shell/extensions/sermonplus/">
         <key name="max-items-per-section" type="i">
             <default>5</default>
             <summary>Maximum items per section</summary>

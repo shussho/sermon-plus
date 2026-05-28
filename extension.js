@@ -4,7 +4,7 @@ import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import Settings from "./src/data/settings.js";
 import { MenuView } from "./src/presentation/views.js";
 
-export default class SerMonExtension extends Extension {
+export default class SerMonPlusExtension extends Extension {
     constructor(metadata) {
         super(metadata);
     }
@@ -12,7 +12,7 @@ export default class SerMonExtension extends Extension {
     enable() {
         this._settings = new Settings(this);
         this._menu = new MenuView();
-        Main.panel.addToStatusArea("sermon-menu", this._menu);
+        Main.panel.addToStatusArea("sermon-plus-menu", this._menu);
     }
 
     disable() {

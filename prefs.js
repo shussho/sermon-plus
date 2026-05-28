@@ -6,7 +6,7 @@ import { ExtensionPreferences } from "resource:///org/gnome/Shell/Extensions/js/
 
 import Settings from "./src/data/settings.js";
 
-export default class SerMonPreferences extends ExtensionPreferences {
+export default class SerMonPlusPreferences extends ExtensionPreferences {
     constructor(metadata) {
         super(metadata);
     }

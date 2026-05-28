@@ -1,17 +1,21 @@
-# SerMon: Service Monitor
+# SerMon Plus
 
-SerMon es una extensión de GNOME Shell para monitorear y administrar servicios
+SerMon Plus es una extensión de GNOME Shell para monitorear y administrar servicios
 de `systemd`, tareas de `cron`, contenedores Docker y contenedores Podman desde
 el panel superior.
 
+Este proyecto es un fork de SerMon: Service Monitor de Paolo Rovelli, con nuevas
+funcionalidades y cambios en la interfaz gráfica.
+
 ## Información
 
-- Nombre: `SerMon: Service Monitor`
-- UUID: `sermon@rovellipaolo-gmail.com`
+- Nombre: `SerMon Plus`
+- UUID: `sermon-plus@jiotero.github.io`
 - Versión: `37`
-- Esquema de configuración: `org.gnome.shell.extensions.sermon`
+- Esquema de configuración: `org.gnome.shell.extensions.sermonplus`
 - GNOME Shell compatible: `45`, `46`, `47`, `48`, `49`
-- Repositorio: https://github.com/rovellipaolo/gnome-shell-extension-sermon
+- Repositorio: https://github.com/jiotero/gnome-shell-extension-sermon-plus
+- Proyecto original: https://github.com/rovellipaolo/gnome-shell-extension-sermon
 
 ## Funciones
 
@@ -30,13 +34,13 @@ el panel superior.
 La extensión debe instalarse en:
 
 ```text
-~/.local/share/gnome-shell/extensions/sermon@rovellipaolo-gmail.com
+~/.local/share/gnome-shell/extensions/sermon-plus@jiotero.github.io
 ```
 
 En este equipo, la ruta completa es:
 
 ```text
-/home/jiotero/.local/share/gnome-shell/extensions/sermon@rovellipaolo-gmail.com
+/home/jiotero/.local/share/gnome-shell/extensions/sermon-plus@jiotero.github.io
 ```
 
 ## Instalación manual
@@ -45,13 +49,13 @@ En este equipo, la ruta completa es:
 
 ```bash
 mkdir -p ~/.local/share/gnome-shell/extensions
-cp -r sermon@rovellipaolo-gmail.com ~/.local/share/gnome-shell/extensions/
+cp -r sermon-plus@jiotero.github.io ~/.local/share/gnome-shell/extensions/
 ```
 
 2. Compilar los esquemas de configuración:
 
 ```bash
-glib-compile-schemas ~/.local/share/gnome-shell/extensions/sermon@rovellipaolo-gmail.com/schemas
+glib-compile-schemas ~/.local/share/gnome-shell/extensions/sermon-plus@jiotero.github.io/schemas
 ```
 
 3. Reiniciar GNOME Shell o cerrar e iniciar sesión nuevamente.
@@ -59,7 +63,7 @@ glib-compile-schemas ~/.local/share/gnome-shell/extensions/sermon@rovellipaolo-g
 4. Activar la extensión:
 
 ```bash
-gnome-extensions enable sermon@rovellipaolo-gmail.com
+gnome-extensions enable sermon-plus@jiotero.github.io
 ```
 
 ## Configuración
@@ -67,7 +71,7 @@ gnome-extensions enable sermon@rovellipaolo-gmail.com
 La configuración se puede abrir con:
 
 ```bash
-gnome-extensions prefs sermon@rovellipaolo-gmail.com
+gnome-extensions prefs sermon-plus@jiotero.github.io
 ```
 
 Opciones disponibles:
