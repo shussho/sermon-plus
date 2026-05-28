@@ -14,7 +14,7 @@ funcionalidades y cambios en la interfaz gráfica.
 - Versión: `37`
 - Esquema de configuración: `org.gnome.shell.extensions.sermonplus`
 - GNOME Shell compatible: `45`, `46`, `47`, `48`, `49`
-- Repositorio: https://github.com/jiotero/gnome-shell-extension-sermon-plus
+- Repositorio: https://github.com/shussho/sermon-plus
 - Proyecto original: https://github.com/rovellipaolo/gnome-shell-extension-sermon
 
 ## Funciones
